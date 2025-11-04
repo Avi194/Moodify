@@ -1,0 +1,346 @@
+<!-- Save as index.html and open in your browser -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mood Movie Recommender</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#6ee7b7; --muted:#95a5a6;
+      --glass: rgba(255,255,255,0.03);
+      --maxw:900px;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{margin:0; min-height:100vh; background:linear-gradient(180deg,#071029 0%, #0b1220 100%); color:#e6eef4; display:flex; align-items:center; justify-content:center; padding:28px;}
+    .wrap{width:100%; max-width:var(--maxw);}
+    header{display:flex; align-items:center; gap:12px; margin-bottom:18px;}
+    .logo{background:var(--accent); color:#062226; font-weight:700; padding:8px 12px; border-radius:10px; font-size:18px;}
+    h1{margin:0; font-size:20px; color:#fff}
+    p.lead{margin:6px 0 18px; color:var(--muted)}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; padding:18px; box-shadow:0 6px 30px rgba(2,6,23,0.6);}
+    .controls{display:flex; gap:8px; margin-bottom:12px; align-items:center; flex-wrap:wrap;}
+    .api-input{flex:1; min-width:220px; padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:var(--glass); color:inherit;}
+    button.btn{background:transparent; border:1px solid rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; cursor:pointer; color:var(--accent);}
+    .quiz{display:grid; gap:14px;}
+    .question{display:flex; flex-direction:column; gap:10px;}
+    .options{display:flex; gap:8px; flex-wrap:wrap;}
+    .opt{padding:8px 12px; border-radius:10px; cursor:pointer; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.03);}
+    .opt.active{outline:2px solid rgba(110,231,183,0.14); box-shadow:0 4px 18px rgba(0,0,0,0.6);}
+    .row{display:flex; gap:12px; align-items:center;}
+    .result{display:flex; gap:16px; align-items:flex-start;}
+    .poster{width:200px; min-width:140px; border-radius:10px; background:#071726; overflow:hidden;}
+    .poster img{width:100%; display:block;}
+    .meta{flex:1;}
+    .title{font-size:20px; margin:0 0 6px;}
+    .tag{display:inline-block; background:rgba(255,255,255,0.02); padding:6px 8px; border-radius:8px; font-size:13px; color:var(--muted); margin-right:6px;}
+    .overview{color:var(--muted); line-height:1.4;}
+    .actions{margin-top:12px; display:flex; gap:8px;}
+    .small{font-size:13px; color:var(--muted);}
+    footer{margin-top:14px; font-size:12px; color:var(--muted);}
+    @media(max-width:720px){ .result{flex-direction:column;} .poster{width:100%;} .title{font-size:18px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">MoodFlicks</div>
+      <div>
+        <h1>Mood-Based Movie Recommender</h1>
+        <p class="lead">Answer 3 quick questions and get a perfect movie suggestion.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <input id="apiKey" class="api-input" placeholder="Paste your TMDB API key here (or leave empty to just test UI)" />
+        <button id="saveKey" class="btn">Save Key</button>
+        <button id="clearKey" class="btn">Clear</button>
+      </div>
+
+      <div id="quiz" class="quiz">
+        <div class="question">
+          <div class="small">1) How are you feeling right now?</div>
+          <div class="options" id="moodOptions">
+            <div class="opt" data-val="happy">Happy / Cheerful</div>
+            <div class="opt" data-val="sad">Sad / Reflective</div>
+            <div class="opt" data-val="angry">Angry / Intense</div>
+            <div class="opt" data-val="romantic">Romantic / Warm</div>
+            <div class="opt" data-val="adventurous">Adventurous / Excited</div>
+            <div class="opt" data-val="bored">Bored / Chill</div>
+          </div>
+        </div>
+
+        <div class="question">
+          <div class="small">2) What genre would you prefer?</div>
+          <div class="options" id="genreOptions">
+            <div class="opt" data-val="any">Any</div>
+            <div class="opt" data-val="action">Action</div>
+            <div class="opt" data-val="comedy">Comedy</div>
+            <div class="opt" data-val="drama">Drama</div>
+            <div class="opt" data-val="horror">Horror</div>
+            <div class="opt" data-val="romance">Romance</div>
+            <div class="opt" data-val="sci-fi">Sci-Fi</div>
+          </div>
+        </div>
+
+        <div class="question">
+          <div class="small">3) How long do you have?</div>
+          <div class="options" id="timeOptions">
+            <div class="opt" data-val="short">Under 90 min</div>
+            <div class="opt" data-val="medium">90–120 min</div>
+            <div class="opt" data-val="long">Over 120 min</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="getMovie" class="btn">Get Recommendation</button>
+          <div class="small" id="status">Tip: Save your API key for real posters & details.</div>
+        </div>
+      </div>
+
+      <div id="output" style="margin-top:16px; display:none;">
+        <div class="result">
+          <div class="poster"><img id="posterImg" src="" alt="poster" /></div>
+          <div class="meta">
+            <h2 class="title" id="movieTitle"></h2>
+            <div id="tags"></div>
+            <p class="overview" id="overview"></p>
+            <div class="actions" id="actionBtns"></div>
+            <div style="margin-top:10px;"><span class="small">Source: The Movie Database (TMDB)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        Built with TMDB. To enable posters and trailers, save your TMDB API key above. See developer docs for quota & attribution.
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // ---------- CONFIG ----------
+    // The code will read user-provided API key from the input.
+    // Image base (TMDB) - recommended size w500 for posters:
+    const IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
+
+    // Mood -> genre hint (names). We'll fetch official genre IDs from TMDB at runtime.
+    const moodToGenreName = {
+      happy: ['Comedy','Family'],
+      sad: ['Drama','Romance'],
+      angry: ['Action','Thriller'],
+      romantic: ['Romance','Drama'],
+      adventurous: ['Adventure','Action','Fantasy','Science Fiction'],
+      bored: ['Comedy','Documentary','Drama']
+    };
+
+    // Helper: store/get API key locally
+    const apiInput = document.getElementById('apiKey');
+    const saveKeyBtn = document.getElementById('saveKey');
+    const clearKeyBtn = document.getElementById('clearKey');
+    const status = document.getElementById('status');
+
+    function setStatus(txt){ status.textContent = txt; }
+
+    // load saved
+    const SAVED_KEY = localStorage.getItem('tmdb_key_v1');
+    if(SAVED_KEY){ apiInput.value = SAVED_KEY; setStatus('API key loaded from localStorage.'); }
+
+    saveKeyBtn.onclick = ()=>{
+      localStorage.setItem('tmdb_key_v1', apiInput.value.trim());
+      setStatus('API key saved locally. Click Get Recommendation.');
+    };
+    clearKeyBtn.onclick = ()=>{
+      localStorage.removeItem('tmdb_key_v1'); apiInput.value=''; setStatus('API key cleared.');
+    };
+
+    // UI selection helpers
+    function makeOptionsInteractive(containerId){
+      const container = document.getElementById(containerId);
+      container.querySelectorAll('.opt').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          // single select per question
+          const siblings = el.parentElement.querySelectorAll('.opt');
+          siblings.forEach(s=>s.classList.remove('active'));
+          el.classList.add('active');
+        });
+      });
+    }
+    makeOptionsInteractive('moodOptions');
+    makeOptionsInteractive('genreOptions');
+    makeOptionsInteractive('timeOptions');
+
+    // Core logic: build query params from answers, call TMDB, show top result
+    document.getElementById('getMovie').addEventListener('click', async ()=>{
+      const key = (apiInput.value || localStorage.getItem('tmdb_key_v1') || '').trim();
+      // gather answers
+      const mood = document.querySelector('#moodOptions .opt.active')?.dataset?.val || 'happy';
+      const genrePref = document.querySelector('#genreOptions .opt.active')?.dataset?.val || 'any';
+      const timePref = document.querySelector('#timeOptions .opt.active')?.dataset?.val || 'medium';
+
+      setStatus('Finding a movie for you...');
+
+      try{
+        // If user provided API key, we'll call live TMDB. Otherwise use a small static fallback list.
+        if(!key){
+          setStatus('No API key — showing offline demo suggestion. Save a key to enable full TMDB data.');
+          showOfflineSuggestion(mood, genrePref, timePref);
+          return;
+        }
+
+        // get genre list from TMDB and map names->ids
+        const gres = await fetch(`https://api.themoviedb.org/3/genre/movie/list?api_key=${encodeURIComponent(key)}&language=en-US`);
+        if(!gres.ok) throw new Error('Failed to fetch TMDB genres — check API key or CORS.');
+        const gjson = await gres.json();
+        const genres = gjson.genres || [];
+        const nameToId = {};
+        genres.forEach(g => nameToId[g.name.toLowerCase()] = g.id);
+
+        // build list of genre IDs from mood & user genre preference
+        let genreIds = [];
+        if(genrePref !== 'any'){
+          // prefer user selected genre
+          const name = mapSimpleGenreName(genrePref);
+          if(nameToId[name]) genreIds.push(nameToId[name]);
+        } else {
+          // use mood mapping
+          const candNames = moodToGenreName[mood] || [];
+          candNames.forEach(n => {
+            const id = nameToId[n.toLowerCase()];
+            if(id) genreIds.push(id);
+          });
+        }
+
+        // runtime filters
+        let withRuntimeGte = 0, withRuntimeLte = 999;
+        if(timePref === 'short'){ withRuntimeLte = 90; }
+        else if(timePref === 'medium'){ withRuntimeGte = 90; withRuntimeLte = 120; }
+        else if(timePref === 'long'){ withRuntimeGte = 121; }
+
+        // discover params: filter by genres, runtime and sort depending on mood (popularity/vote)
+        let sort_by = 'popularity.desc';
+        if(mood === 'sad') sort_by = 'vote_average.desc';
+        if(mood === 'angry') sort_by = 'primary_release_date.desc';
+        // create query
+        const params = new URLSearchParams({
+          api_key: key,
+          language: 'en-US',
+          sort_by,
+          'vote_count.gte': '100',        // prefer movies with enough votes
+          'with_runtime.gte': String(withRuntimeGte),
+          'with_runtime.lte': String(withRuntimeLte),
+          page: '1'
+        });
+        if(genreIds.length) params.set('with_genres', genreIds.join(','));
+
+        // fetch discover
+        const dresp = await fetch(`https://api.themoviedb.org/3/discover/movie?${params.toString()}`);
+        if(!dresp.ok) throw new Error('TMDB discover failed (check API key & rate limits).');
+        const djson = await dresp.json();
+        let results = djson.results || [];
+
+        // fallback: if discover returns few results, try search by popular mood keywords
+        if(results.length < 1){
+          const keyword = mood === 'happy' ? 'feel good' : mood;
+          const sresp = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${key}&query=${encodeURIComponent(keyword)}&language=en-US&page=1&include_adult=false`);
+          if(sresp.ok){
+            const sjson = await sresp.json();
+            results = sjson.results || [];
+          }
+        }
+
+        if(results.length === 0) throw new Error('No suitable results from TMDB.');
+
+        // pick top result (0). You can change selection strategy here.
+        const movie = results[0];
+
+        // fetch movie details + videos (to show trailer)
+        const detailResp = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}?api_key=${key}&language=en-US&append_to_response=videos`);
+        if(!detailResp.ok) throw new Error('Failed to fetch movie details.');
+        const details = await detailResp.json();
+
+        renderMovie(details);
+        setStatus('Recommendation ready — enjoy!');
+      }catch(err){
+        console.error(err);
+        setStatus('Error: ' + (err.message || 'Unknown error'));
+        // show offline fallback so user still sees UI
+        showOfflineSuggestion(mood, genrePref, timePref);
+      }
+    });
+
+    // map user friendly short genre to TMDB genre names
+    function mapSimpleGenreName(code){
+      const map = {
+        'action':'Action', 'comedy':'Comedy', 'drama':'Drama', 'horror':'Horror',
+        'romance':'Romance', 'sci-fi':'Science Fiction', 'any':''
+      };
+      return map[code] || '';
+    }
+
+    function renderMovie(details){
+      document.getElementById('output').style.display = 'block';
+      document.getElementById('movieTitle').textContent = details.title + (details.release_date ? ` (${details.release_date.slice(0,4)})` : '');
+      document.getElementById('overview').textContent = details.overview || 'No description available.';
+      // genres tags
+      const tags = document.getElementById('tags');
+      tags.innerHTML = '';
+      (details.genres || []).slice(0,4).forEach(g => {
+        const s = document.createElement('span'); s.className = 'tag'; s.textContent = g.name; tags.appendChild(s);
+      });
+      // poster
+      const posterImg = document.getElementById('posterImg');
+      if(details.poster_path){
+        posterImg.src = IMAGE_BASE + details.poster_path;
+        posterImg.alt = details.title;
+      } else {
+        posterImg.src = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="100%" height="100%" fill="#071726"/><text x="50%" y="50%" fill="#9fbfb0" font-size="20" text-anchor="middle">No poster</text></svg>`);
+      }
+
+      // actions: trailer & view on TMDB
+      const actions = document.getElementById('actionBtns');
+      actions.innerHTML = '';
+      const key = (apiInput.value || localStorage.getItem('tmdb_key_v1') || '').trim();
+      const viewBtn = document.createElement('a');
+      viewBtn.className='btn'; viewBtn.textContent='View on TMDB';
+      viewBtn.href = details.homepage || `https://www.themoviedb.org/movie/${details.id}`;
+      viewBtn.target='_blank';
+      actions.appendChild(viewBtn);
+
+      // trailer (if available in appended videos)
+      const videos = (details.videos && details.videos.results) ? details.videos.results : [];
+      const trailer = videos.find(v => v.type==='Trailer' && v.site==='YouTube') || videos.find(v=>v.site==='YouTube');
+      if(trailer){
+        const tbtn = document.createElement('a');
+        tbtn.className='btn'; tbtn.textContent='Watch Trailer';
+        tbtn.href = `https://www.youtube.com/watch?v=${trailer.key}`;
+        tbtn.target='_blank';
+        actions.appendChild(tbtn);
+      }
+    }
+
+    // offline fallback suggestions (small static list)
+    function showOfflineSuggestion(mood, genrePref, timePref){
+      const demo = {
+        happy: { title:'The Intouchables (2011)', overview:'Feel-good French dramedy about an unlikely friendship.', poster:'https://image.tmdb.org/t/p/w500/7lQ8MOhq6IN2w8EYcFNS5RLe2yQ.jpg', url:'https://www.themoviedb.org/movie/245891-the-intouchables' },
+        sad: { title:'The Pursuit of Happyness (2006)', overview:'A moving true story of struggle and hope.', poster:'https://image.tmdb.org/t/p/w500/8WUVHemHFH2ZIP6NWkwlHWsyrEL.jpg', url:'https://www.themoviedb.org/movie/13-the-pursuit-of-happyness' },
+        angry: { title:'Mad Max: Fury Road (2015)', overview:'High-octane action road movie.', poster:'https://image.tmdb.org/t/p/w500/8tZYtuWezp8JbcsvHYO0O46tFbo.jpg', url:'https://www.themoviedb.org/movie/76341-mad-max-fury-road' },
+        romantic: { title:'Before Sunrise (1995)', overview:'A romantic conversation-driven movie between two strangers.', poster:'https://image.tmdb.org/t/p/w500/7Pq3QILwqEQ4Y5WZx1G1gq1I2uC.jpg', url:'https://www.themoviedb.org/movie/99-before-sunrise' },
+        adventurous: { title:'Guardians of the Galaxy (2014)', overview:'Fun space adventure with a great soundtrack.', poster:'https://image.tmdb.org/t/p/w500/r7vmZjiyZw9rpJMQJdXpjgiCOk9.jpg', url:'https://www.themoviedb.org/movie/118340-guardians-of-the-galaxy' },
+        bored: { title:'The Grand Budapest Hotel (2014)', overview:'Witty, stylish Wes Anderson comedy.', poster:'https://image.tmdb.org/t/p/w500/nX5XotM9yprCKarRH4fzOq1VM1J.jpg', url:'https://www.themoviedb.org/movie/120-the-grand-budapest-hotel' }
+      };
+      const pick = demo[mood] || demo['happy'];
+      document.getElementById('output').style.display='block';
+      document.getElementById('movieTitle').textContent = pick.title;
+      document.getElementById('overview').textContent = pick.overview;
+      document.getElementById('posterImg').src = pick.poster;
+      document.getElementById('actionBtns').innerHTML = `<a class="btn" target="_blank" href="${pick.url}">View on TMDB</a>`;
+    }
+
+    // small UX: preload some default active options
+    document.querySelector('#moodOptions .opt[data-val="happy"]').classList.add('active');
+    document.querySelector('#genreOptions .opt[data-val="any"]').classList.add('active');
+    document.querySelector('#timeOptions .opt[data-val="medium"]').classList.add('active');
+  </script>
+</body>
+</html>
